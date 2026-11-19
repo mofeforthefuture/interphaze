@@ -68,3 +68,4 @@ Winners see a **claim code** on their phone. Find it in the Winners table on the
 ## Changing churches
 
 The church list is the `churches` table, so you can add, rename or remove churches in Table Editor. The dropdown and the guarantee both update automatically.
+# interphaze
