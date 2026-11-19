@@ -1,0 +1,66 @@
+.admin { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
+.admin-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.admin-title { font-family: var(--display); font-size: 34px; margin: 0; }
+.head-actions { display: flex; gap: 10px; align-items: center; }
+.btn-ghost {
+  font: inherit; font-weight: 700; color: var(--text); background: transparent; cursor: pointer;
+  border: 1px solid var(--card-border); border-radius: 10px; padding: 8px 14px;
+}
+.status { font-weight: 800; font-size: 13px; padding: 6px 12px; border-radius: 999px; }
+.status.on { background: rgba(6, 214, 160, .18); color: var(--green); }
+.status.off { background: rgba(255, 77, 109, .18); color: var(--danger); }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.stat { background: var(--card); border: 1px solid var(--card-border); border-radius: 14px; padding: 14px 16px; }
+.stat span { display: block; font-family: var(--display); font-size: 32px; line-height: 1.1; color: var(--gold); }
+.stat small { color: var(--muted); font-weight: 600; }
+
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.panel { background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius); padding: 18px; min-width: 0; }
+.panel.wide { grid-column: 1 / -1; }
+.panel h2 { font-size: 21px; }
+.small { font-size: 14px; }
+.ok-text { color: var(--green); font-weight: 600; }
+
+.tbl-scroll { overflow-x: auto; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tbl th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--card-border); }
+.tbl td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: middle; }
+.tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl tr.gone td { color: var(--muted); text-decoration: line-through; }
+.tbl input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); }
+.tag { font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.tag.ok { background: rgba(6, 214, 160, .18); color: var(--green); }
+.tag.wait { background: rgba(255, 209, 102, .16); color: var(--gold); }
+.tag.none { background: rgba(255,255,255,.08); color: var(--muted); }
+
+.settings { gap: 4px; }
+.toggle { display: flex; align-items: center; gap: 10px; font-weight: 600; margin: 4px 0; cursor: pointer; }
+.toggle input { width: 20px; height: 20px; accent-color: var(--gold); appearance: auto; -webkit-appearance: auto; padding: 0; }
+
+.qr-poster { margin-top: 14px; background: #fff; color: #140b33; border-radius: 16px; padding: 18px; text-align: center; }
+.qr-eyebrow { margin: 0; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; font-size: 12px; color: #c2185b; }
+.qr-title { margin: 2px 0 12px; font-family: var(--display); font-size: 28px; }
+.qr-box { width: min(100%, 260px); margin: 0 auto; }
+.qr-box svg { width: 100% !important; height: auto !important; display: block; }
+.qr-url { margin: 10px 0 0; font-size: 12px; word-break: break-all; color: #555; }
+
+.danger-zone { border-color: rgba(255, 77, 109, .4); }
+.btn-danger { color: #fff; background: #d62850; box-shadow: 0 5px 0 #8c1430; }
+
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media print {
+  body.print-qr { background: #fff !important; }
+  body.print-qr .demo-banner, body.print-qr .admin-head, body.print-qr .stats,
+  body.print-qr .panel:not(#qrPanel), body.print-qr #qrPanel > *:not(#qrPoster) { display: none !important; }
+  body.print-qr .admin, body.print-qr .grid, body.print-qr #qrPanel { display: block; padding: 0; border: 0; background: none; }
+  body.print-qr .qr-poster { padding: 40px 0; }
+  body.print-qr .qr-title { font-size: 56px; }
+  body.print-qr .qr-eyebrow { font-size: 20px; }
+  body.print-qr .qr-box { width: 70%; }
+  body.print-qr .qr-url { font-size: 16px; }
+}
