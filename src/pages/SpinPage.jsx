@@ -11,7 +11,7 @@ export default function SpinPage() {
   const [screen, setScreen] = useState('loading'); // loading | scan | message | register | wheel
   const [message, setMessage] = useState(CLOSED);
   const [churches, setChurches] = useState([]);
-  const [gifts, setGifts] = useState([]);
+  const [prizesLeft, setPrizesLeft] = useState(0);
   const [player, setPlayer] = useState(null);
   const [busy, setBusy] = useState(false);
   const [spinError, setSpinError] = useState('');
@@ -27,11 +27,11 @@ export default function SpinPage() {
     (async () => {
       let config;
       try {
-        const [cfg, ch, gf] = await Promise.all([api.getPublicConfig(), api.listChurches(), api.listGifts()]);
+        const [cfg, ch] = await Promise.all([api.getPublicConfig(), api.listChurches()]);
         if (cancelled) return;
         config = cfg;
         setChurches(ch);
-        setGifts(gf);
+        setPrizesLeft(cfg.prizes_left);
       } catch (ex) {
         if (cancelled) return;
         setMessage({ emoji: '📶', title: "Can't reach the wheel",
@@ -47,7 +47,7 @@ export default function SpinPage() {
           const p = await api.getPlayer(savedId, ids.current.device);
           if (cancelled) return;
           if (p) {
-            if (!config.is_open && !p.gift) { setMessage(CLOSED); setScreen('message'); return; }
+            if (!config.is_open && !p.won) { setMessage(CLOSED); setScreen('message'); return; }
             setPlayer(p);
             setScreen('wheel');
             return;
@@ -79,13 +79,12 @@ export default function SpinPage() {
     setBusy(true);
     try {
       const res = await api.spin(player.id, ids.current.device);
-      if (res.result === 'gift') await wheelRef.current.spinTo((s) => s.type === 'gift' && s.id === res.gift_id);
-      if (res.result === 'spin_again') await wheelRef.current.spinTo((s) => s.type === 'again');
+      if (res.result === 'win') await wheelRef.current.spinTo(true);
+      if (res.result === 'spin_again') await wheelRef.current.spinTo(false);
       setPlayer(res.player);
+      setPrizesLeft(res.prizes_left);
       setResult(res);
-      if (res.result === 'gift') celebrate();
-      // Refresh stock so prizes others have won show as greyed out.
-      api.listGifts().then(setGifts).catch(() => {});
+      if (res.result === 'win') celebrate();
     } catch (ex) {
       setSpinError(ex.message);
     } finally {
@@ -103,8 +102,9 @@ export default function SpinPage() {
 
       <main className="app">
         <header className="brand">
-          <p className="eyebrow">Envoys</p>
-          <h1>Spin <span>&amp;</span> Win</h1>
+          <p className="eyebrow">Interphaze</p>
+          <h1>Dear <span>Santa</span></h1>
+          <p className="tagline">Spin &amp; win a mystery box</p>
         </header>
 
         {screen === 'loading' && (
@@ -140,7 +140,7 @@ export default function SpinPage() {
         {screen === 'wheel' && player && (
           <WheelScreen
             player={player}
-            gifts={gifts}
+            prizesLeft={prizesLeft}
             busy={busy}
             spinError={spinError}
             wheelRef={wheelRef}
@@ -200,9 +200,8 @@ function RegisterForm({ churches, ids, onRegistered }) {
 }
 
 // -----------------------------------------------------------------
-function WheelScreen({ player, gifts, busy, spinError, wheelRef, onSpin }) {
-  const left = gifts.reduce((n, g) => n + Math.max(g.quantity - g.given, 0), 0);
-  const won = !!player.gift;
+function WheelScreen({ player, prizesLeft: left, busy, spinError, wheelRef, onSpin }) {
+  const won = player.won;
   const out = !won && player.spins_left <= 0;
   const canSpin = !won && !out && left > 0 && !busy;
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -217,10 +216,10 @@ function WheelScreen({ player, gifts, busy, spinError, wheelRef, onSpin }) {
         <div className="pill">{won ? 'Winner 🎉' : `${plural(player.spins_left, 'spin')} left`}</div>
       </div>
 
-      <Wheel ref={wheelRef} gifts={gifts} onSpin={onSpin} disabled={!canSpin} />
+      <Wheel ref={wheelRef} onSpin={onSpin} disabled={!canSpin} />
 
       <p className="prizes-left">
-        {left > 0 ? `${plural(left, 'prize')} left on the wheel` : 'All prizes have been won'}
+        {left > 0 ? `${left} mystery box${left === 1 ? '' : 'es'} left` : 'All the mystery boxes have been won'}
       </p>
       {spinError && <p className="error center-text" role="alert">{spinError}</p>}
 
@@ -233,7 +232,7 @@ function WheelScreen({ player, gifts, busy, spinError, wheelRef, onSpin }) {
       {won && (
         <div className="card win-card">
           <p className="eyebrow">You won</p>
-          <p className="win-gift">{player.gift.name}</p>
+          <p className="win-gift">A mystery box 🎁</p>
           <p className="muted">Show this screen at the prize desk to collect.</p>
           <div className="claim">Claim code <strong>{player.claim_code}</strong></div>
         </div>

@@ -55,6 +55,7 @@ code { background: rgba(255,255,255,.12); padding: 1px 6px; border-radius: 6px; 
   background: linear-gradient(180deg, #fff 30%, var(--gold) 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
 }
 .brand h1 span { color: var(--pink); -webkit-text-fill-color: var(--pink); }
+.tagline { margin: 8px 0 0; color: var(--muted); font-weight: 600; }
 
 .card {
   background: var(--card); border: 1px solid var(--card-border); border-radius: var(--radius);

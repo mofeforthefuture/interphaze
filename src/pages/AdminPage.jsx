@@ -57,7 +57,7 @@ function PinGate({ error, onSubmit }) {
   return (
     <main className="app">
       <header className="brand">
-        <p className="eyebrow">Envoys</p>
+        <p className="eyebrow">Interphaze · Dear Santa</p>
         <h1>Admin</h1>
       </header>
       <form className="card" onSubmit={(e) => { e.preventDefault(); onSubmit(value); }}>
@@ -73,13 +73,13 @@ function PinGate({ error, onSubmit }) {
 
 // -----------------------------------------------------------------
 function Dashboard({ pin, data, refresh, onLock }) {
-  const { settings, churches, gifts, winners, totals } = data;
+  const { settings, churches, codes, totals } = data;
 
   return (
     <main className="admin">
       <header className="admin-head">
         <div>
-          <p className="eyebrow">Envoys · Spin &amp; Win</p>
+          <p className="eyebrow">Interphaze · Dear Santa</p>
           <h1 className="admin-title">Dashboard</h1>
         </div>
         <div className="head-actions">
@@ -91,8 +91,8 @@ function Dashboard({ pin, data, refresh, onLock }) {
       <section className="stats">
         <Stat value={totals.players} label="Players" />
         <Stat value={totals.spins} label="Spins" />
-        <Stat value={winners.length} label="Winners" />
-        <Stat value={totals.prizes_left} label="Prizes left" />
+        <Stat value={totals.winners} label="Winners" />
+        <Stat value={totals.prizes_left} label="Boxes left" />
       </section>
 
       <div className="grid">
@@ -118,23 +118,7 @@ function Dashboard({ pin, data, refresh, onLock }) {
           </table>
         </section>
 
-        <section className="panel">
-          <h2>Prizes</h2>
-          <table className="tbl">
-            <thead><tr><th>Gift</th><th className="num">Given</th><th className="num">Left</th></tr></thead>
-            <tbody>
-              {gifts.map((g) => (
-                <tr key={g.id} className={g.quantity - g.given <= 0 ? 'gone' : ''}>
-                  <td>{g.name}</td>
-                  <td className="num">{g.given}</td>
-                  <td className="num">{g.quantity - g.given}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <WinnersPanel pin={pin} winners={winners} refresh={refresh} />
+        <CodesPanel pin={pin} codes={codes} refresh={refresh} />
         <SettingsPanel pin={pin} settings={settings} refresh={refresh} />
         <QrPanel eventCode={settings.event_code} />
         <ResetPanel pin={pin} refresh={refresh} />
@@ -148,40 +132,42 @@ function Stat({ value, label }) {
 }
 
 // -----------------------------------------------------------------
-function WinnersPanel({ pin, winners, refresh }) {
+function CodesPanel({ pin, codes, refresh }) {
   const time = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '');
 
-  async function toggle(w, checked) {
-    try { await api.adminSetCollected(pin, w.id, checked); await refresh(); }
+  async function toggle(c, checked) {
+    try { await api.adminSetCollected(pin, c.player_id, checked); await refresh(); }
     catch (ex) { alert(ex.message); }
   }
 
   return (
     <section className="panel wide">
-      <h2>Winners</h2>
-      <p className="muted small">Tick “Collected” when the person picks up their prize. Match the claim code on their phone.</p>
-      {winners.length === 0 ? <p className="muted small">No winners yet.</p> : (
-        <div className="tbl-scroll">
-          <table className="tbl">
-            <thead><tr><th>Name</th><th>Church</th><th>Gift</th><th>Code</th><th>Time</th><th>Collected</th></tr></thead>
-            <tbody>
-              {winners.map((w) => (
-                <tr key={w.id}>
-                  <td>{w.name}</td>
-                  <td>{w.church}</td>
-                  <td>{w.gift}</td>
-                  <td><code>{w.claim_code}</code></td>
-                  <td>{time(w.won_at)}</td>
-                  <td className="num">
-                    <input type="checkbox" checked={w.collected} aria-label={`Collected by ${w.name}`}
-                      onChange={(e) => toggle(w, e.target.checked)} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <h2>Claim codes</h2>
+      <p className="muted small">
+        Every prize is a mystery box. Codes go out in order as people win, spelling INTERPHAZE COMMUNITY.
+        Match the code on the winner&rsquo;s phone and tick &ldquo;Collected&rdquo; when they pick up their box.
+      </p>
+      <div className="tbl-scroll">
+        <table className="tbl">
+          <thead><tr><th>Code</th><th>Winner</th><th>Church</th><th>Time</th><th className="num">Collected</th></tr></thead>
+          <tbody>
+            {codes.map((c) => (
+              <tr key={c.seq} className={c.player_id ? '' : 'open'}>
+                <td><code>{c.code}</code></td>
+                <td>{c.name ?? '—'}</td>
+                <td>{c.church ?? ''}</td>
+                <td>{time(c.won_at)}</td>
+                <td className="num">
+                  {c.player_id && (
+                    <input type="checkbox" checked={c.collected} aria-label={`Collected by ${c.name}`}
+                      onChange={(e) => toggle(c, e.target.checked)} />
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -280,8 +266,9 @@ function QrPanel({ eventCode }) {
       <label htmlFor="qrBase">Wheel page address</label>
       <input id="qrBase" type="url" value={base} onChange={(e) => setBase(e.target.value)} />
       <div id="qrPoster" className="qr-poster">
-        <p className="qr-eyebrow">Envoys</p>
-        <p className="qr-title">Scan · Spin · Win</p>
+        <p className="qr-eyebrow">Interphaze</p>
+        <p className="qr-title">Dear Santa</p>
+        <p className="qr-sub">Scan · Spin · Win a mystery box</p>
         <div className="qr-box">
           <QRCodeSVG value={url} size={512} level="M" marginSize={0} />
         </div>

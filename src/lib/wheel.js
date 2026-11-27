@@ -1,36 +1,25 @@
 // Wheel slices and canvas drawing. The pointer sits at 12 o'clock and slices
 // are drawn clockwise starting there.
-const PALETTE = [
-  { bg: '#FF4D6D', fg: '#ffffff' },
-  { bg: '#FFB703', fg: '#2b1600' },
-  { bg: '#06D6A0', fg: '#00281d' },
-  { bg: '#3A86FF', fg: '#ffffff' },
-  { bg: '#8338EC', fg: '#ffffff' },
-  { bg: '#FB5607', fg: '#ffffff' },
-  { bg: '#00B4D8', fg: '#00222a' },
-];
+//
+// Every win is the same mystery box (winners are told apart by claim code),
+// so the wheel only needs a few short labels. `win: true` slices are where a
+// win can land; the rest are where "Spin Again" lands. Keep it to 5 labels.
+const RED = { bg: '#E63946', fg: '#ffffff' };
+const GREEN = { bg: '#1F9D55', fg: '#ffffff' };
 const AGAIN = { bg: '#1b1240', fg: '#FFD166' };
-const GONE = { bg: '#4a4560', fg: '#a7a2bd' };
-export const SPIN_AGAIN_SLICES = 5;
 
-// Every gift gets a slice, with "Spin Again" slices spread evenly between them.
-// The order depends only on the gift list, never on stock, so a wheel that
-// redraws after someone wins keeps every slice in the same place.
-export function buildSegments(gifts) {
-  const segs = [];
-  const step = Math.max(1, Math.floor(gifts.length / SPIN_AGAIN_SLICES));
-  let againLeft = SPIN_AGAIN_SLICES;
-  let colour = 0;
-  const again = () => ({ type: 'again', label: 'SPIN AGAIN', available: true, colors: AGAIN });
-  gifts.forEach((g, i) => {
-    const available = g.quantity - g.given > 0;
-    segs.push({ type: 'gift', id: g.id, label: g.name, available,
-      colors: available ? PALETTE[colour++ % PALETTE.length] : GONE });
-    if (againLeft > 0 && (i + 1) % step === 0) { segs.push(again()); againLeft--; }
-  });
-  while (againLeft-- > 0) segs.push(again());
-  return segs;
-}
+export const SLICES = [
+  { label: 'MYSTERY BOX', win: true, colors: RED },
+  { label: 'SPIN AGAIN', win: false, colors: AGAIN },
+  { label: 'DEAR SANTA', win: true, colors: GREEN },
+  { label: 'SPIN AGAIN', win: false, colors: AGAIN },
+  { label: 'MYSTERY BOX', win: true, colors: RED },
+  { label: 'SPIN AGAIN', win: false, colors: AGAIN },
+  { label: 'DEAR SANTA', win: true, colors: GREEN },
+  { label: 'SPIN AGAIN', win: false, colors: AGAIN },
+  { label: 'MYSTERY BOX', win: true, colors: RED },
+  { label: 'SPIN AGAIN', win: false, colors: AGAIN },
+];
 
 export function drawWheel(canvas, segments) {
   const n = segments.length;
@@ -59,7 +48,13 @@ export function drawWheel(canvas, segments) {
   ctx.fillStyle = rim;
   ctx.fill();
 
-  const fontSize = Math.max(9, Math.min(15, size * 0.033));
+  // One font size for every slice: as big as fits the slice height, then
+  // shrunk until the longest label fits between the hub and the rim.
+  const maxW = r * 0.68;
+  let fontSize = Math.max(10, Math.min(19, size * 0.046));
+  ctx.font = `800 ${fontSize}px Outfit, system-ui, sans-serif`;
+  const longest = Math.max(...segments.map((s) => ctx.measureText(s.label).width));
+  if (longest > maxW) fontSize = Math.max(9, Math.floor(fontSize * (maxW / longest)));
   segments.forEach((s, i) => {
     const start = -Math.PI / 2 + i * a;
     ctx.beginPath();
@@ -77,14 +72,10 @@ export function drawWheel(canvas, segments) {
     ctx.fillStyle = s.colors.fg;
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = `${s.type === 'again' ? 800 : 700} ${fontSize}px Outfit, system-ui, sans-serif`;
+    ctx.font = `800 ${fontSize}px Outfit, system-ui, sans-serif`;
     let text = s.label;
-    while (ctx.measureText(text).width > r * 0.66 && text.length > 3) text = text.slice(0, -2) + '…';
-    ctx.fillText(text, r - size * 0.03, 0);
-    if (!s.available) {
-      const w = ctx.measureText(text).width;
-      ctx.fillRect(r - size * 0.03 - w, -0.5, w, 1.5);
-    }
+    while (ctx.measureText(text).width > maxW && text.length > 3) text = text.slice(0, -2) + '…';
+    ctx.fillText(text, r - size * 0.035, 0);
     ctx.restore();
   });
 

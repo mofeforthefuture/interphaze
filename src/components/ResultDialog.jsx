@@ -34,11 +34,11 @@ export default function ResultDialog({ result, onClose, onSpinAgain }) {
 }
 
 function describe({ result, player: p }) {
-  if (result === 'gift' || result === 'already_won') {
+  if (result === 'win' || result === 'already_won') {
     return {
       emoji: '🎁',
-      title: `Congratulations, ${p.name.split(' ')[0]}!`,
-      body: `You won: ${p.gift.name}. Show your screen at the prize desk to collect it.`,
+      title: 'Congratulations!',
+      body: `Congratulations ${p.name}, you have just won a mystery box. Show this screen at the prize desk to collect it.`,
       code: p.claim_code,
       button: 'Yay!',
     };
@@ -53,7 +53,7 @@ function describe({ result, player: p }) {
     };
   }
   if (result === 'sold_out') {
-    return { emoji: '🎉', title: 'All prizes are gone', body: 'Every prize has been won. Thank you for joining in!', button: 'OK' };
+    return { emoji: '🎉', title: 'All boxes are gone', body: 'Every mystery box has been won. Thank you for joining in!', button: 'OK' };
   }
   return {
     emoji: '🙏',

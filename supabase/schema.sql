@@ -1,9 +1,22 @@
 -- =====================================================================
---  PhazeWheel — Supabase schema
+--  Interphaze · Dear Santa — Supabase schema
 --  Paste this whole file into Supabase → SQL Editor → New query → Run.
 --  Safe to re-run: tables use IF NOT EXISTS, functions use OR REPLACE,
 --  seed rows use ON CONFLICT DO NOTHING.
+--
+--  Every prize is a mystery box. Winners are told apart by a claim code,
+--  handed out in order: I001, N001, T001 … spelling INTERPHAZE COMMUNITY.
 -- =====================================================================
+
+-- ---------------------------------------------------------------------
+--  Upgrade from the first version (19 named gifts). Does nothing on a
+--  fresh project. Wins recorded by the old version are not carried over,
+--  so use Reset on the admin page after upgrading.
+-- ---------------------------------------------------------------------
+alter table if exists public.players drop column if exists gift_id;
+alter table if exists public.players drop column if exists won_at;
+alter table if exists public.spins   drop column if exists gift_id;
+drop table if exists public.gifts cascade;
 
 -- ---------------------------------------------------------------------
 --  Tables
@@ -12,15 +25,6 @@ create table if not exists public.churches (
   id    serial primary key,
   name  text not null unique,
   sort  int  not null default 0
-);
-
-create table if not exists public.gifts (
-  id        serial primary key,
-  name      text not null unique,
-  quantity  int  not null default 1 check (quantity >= 0),
-  given     int  not null default 0 check (given >= 0),
-  sort      int  not null default 0,
-  constraint gifts_given_le_quantity check (given <= quantity)
 );
 
 -- One-row settings table. Change admin_pin and event_code before the event.
@@ -40,20 +44,24 @@ create table if not exists public.players (
   church_id   int  not null references public.churches(id),
   device_id   text not null unique,
   spins_used  int  not null default 0,
-  gift_id     int  references public.gifts(id),
-  won_at      timestamptz,
   collected   boolean not null default false,
   created_at  timestamptz not null default now()
 );
-create index if not exists players_church_winners_idx
-  on public.players (church_id) where gift_id is not null;
 
 create table if not exists public.spins (
   id          bigserial primary key,
   player_id   uuid not null references public.players(id) on delete cascade,
   result      text not null check (result in ('gift', 'spin_again')),
-  gift_id     int  references public.gifts(id),
   created_at  timestamptz not null default now()
+);
+
+-- The prizes. One row per mystery box; a box is won when player_id is set.
+-- Boxes are given out in seq order, so the codes spell INTERPHAZE COMMUNITY.
+create table if not exists public.claim_codes (
+  seq        int  primary key,
+  code       text not null unique,
+  player_id  uuid unique references public.players(id) on delete set null,
+  won_at     timestamptz
 );
 
 -- ---------------------------------------------------------------------
@@ -61,6 +69,8 @@ create table if not exists public.spins (
 -- ---------------------------------------------------------------------
 insert into public.settings (id) values (1) on conflict do nothing;
 
+-- Replace with the parish list from PSO when it arrives (Table Editor →
+-- churches). The dropdown and the "every church wins" rule follow it.
 insert into public.churches (name, sort) values
   ('Envoys HQ',          1),
   ('Envoys Ikorodu',     2),
@@ -70,47 +80,27 @@ insert into public.churches (name, sort) values
   ('Envoys Ketu',        6)
 on conflict (name) do nothing;
 
--- 19 gifts. Rename them / change quantity in Table Editor → gifts.
-insert into public.gifts (name, quantity, sort) values
-  ('Bluetooth Speaker', 1,  1),
-  ('Wireless Earbuds',  1,  2),
-  ('Power Bank',        1,  3),
-  ('Smart Watch',       1,  4),
-  ('Study Bible',       1,  5),
-  ('Branded Hoodie',    1,  6),
-  ('Branded T-Shirt',   1,  7),
-  ('Water Bottle',      1,  8),
-  ('Coffee Mug',        1,  9),
-  ('Journal & Pen',     1, 10),
-  ('Phone Stand',       1, 11),
-  ('Tote Bag',          1, 12),
-  ('Gift Voucher',      1, 13),
-  ('Inspirational Book',1, 14),
-  ('Face Cap',          1, 15),
-  ('Wall Clock',        1, 16),
-  ('Desk Lamp',         1, 17),
-  ('Perfume',           1, 18),
-  ('Snack Hamper',      1, 19)
-on conflict (name) do nothing;
+insert into public.claim_codes (seq, code) values
+  ( 1, 'I001'), ( 2, 'N001'), ( 3, 'T001'), ( 4, 'E001'), ( 5, 'R001'),
+  ( 6, 'P001'), ( 7, 'H001'), ( 8, 'A001'), ( 9, 'Z001'), (10, 'E002'),
+  (11, 'C001'), (12, 'O001'), (13, 'M001'), (14, 'M002'), (15, 'U001'),
+  (16, 'N002'), (17, 'I002'), (18, 'T002'), (19, 'Y001')
+on conflict (seq) do nothing;
 
 -- ---------------------------------------------------------------------
 --  Row Level Security
---  Visitors may only READ churches and gifts. Every write goes through
---  the SECURITY DEFINER functions below, so nobody can award themselves
---  a prize from the browser console.
+--  Visitors may only READ the church list. Every write goes through the
+--  SECURITY DEFINER functions below, so nobody can award themselves a
+--  prize or read the claim codes from the browser console.
 -- ---------------------------------------------------------------------
-alter table public.churches enable row level security;
-alter table public.gifts    enable row level security;
-alter table public.settings enable row level security;
-alter table public.players  enable row level security;
-alter table public.spins    enable row level security;
+alter table public.churches    enable row level security;
+alter table public.settings    enable row level security;
+alter table public.players     enable row level security;
+alter table public.spins       enable row level security;
+alter table public.claim_codes enable row level security;
 
 drop policy if exists "public read churches" on public.churches;
 create policy "public read churches" on public.churches
-  for select to anon, authenticated using (true);
-
-drop policy if exists "public read gifts" on public.gifts;
-create policy "public read gifts" on public.gifts
   for select to anon, authenticated using (true);
 
 -- ---------------------------------------------------------------------
@@ -128,16 +118,22 @@ as $$
     'spins_used',  p.spins_used,
     'max_spins',   s.max_spins,
     'spins_left',  greatest(s.max_spins - p.spins_used, 0),
-    'gift',        case when g.id is null then null
-                        else json_build_object('id', g.id, 'name', g.name) end,
-    'won_at',      p.won_at,
-    'claim_code',  upper(left(replace(p.id::text, '-', ''), 6))
+    'won',         cc.code is not null,
+    'claim_code',  cc.code,
+    'won_at',      cc.won_at
   )
   from players p
   join churches c on c.id = p.church_id
   cross join settings s
-  left join gifts g on g.id = p.gift_id
+  left join claim_codes cc on cc.player_id = p.id
   where p.id = p_id and s.id = 1;
+$$;
+
+create or replace function public._prizes_left()
+returns int
+language sql stable security definer set search_path = public
+as $$
+  select count(*)::int from claim_codes where player_id is null;
 $$;
 
 create or replace function public._check_admin(p_pin text)
@@ -162,7 +158,8 @@ as $$
   select json_build_object(
     'is_open',       is_open,
     'max_spins',     max_spins,
-    'code_required', coalesce(event_code, '') <> ''
+    'code_required', coalesce(event_code, '') <> '',
+    'prizes_left',   _prizes_left()
   )
   from settings where id = 1;
 $$;
@@ -226,8 +223,8 @@ $$;
 -- Fairness rule ("at least one winner per church"), when
 -- settings.guarantee_each_church is on:
 --   * A church that already has a winner can only win while there are
---     MORE prizes left than churches still waiting for their first
---     winner. Those last prizes are held back for the waiting churches.
+--     MORE boxes left than churches still waiting for their first
+--     winner. Those last boxes are held back for the waiting churches.
 --   * For a church still waiting, a player's final spin is a guaranteed
 --     win. So the first person from each church to use up their spins
 --     wins, if nobody from that church has won earlier.
@@ -238,14 +235,15 @@ as $$
 declare
   s             settings%rowtype;
   p             players%rowtype;
-  g             gifts%rowtype;
+  v_seq         int;
+  v_code        text;
   v_remaining   int;
   v_needing     int;
   v_church_has  boolean;
   v_last        boolean;
   v_win         boolean;
 begin
-  -- Serialise spins so two phones can never take the same last prize.
+  -- Serialise spins so two phones can never take the same box.
   perform pg_advisory_xact_lock(4207191);
 
   select * into s from settings where id = 1;
@@ -260,65 +258,67 @@ begin
     raise exception 'Player not found. Please register again.';
   end if;
 
-  if p.gift_id is not null then
-    return json_build_object('result', 'already_won', 'player', _player_state(p.id));
+  if exists (select 1 from claim_codes where player_id = p.id) then
+    return json_build_object('result', 'already_won', 'prizes_left', _prizes_left(),
+                             'player', _player_state(p.id));
   end if;
   if p.spins_used >= s.max_spins then
-    return json_build_object('result', 'no_spins', 'player', _player_state(p.id));
+    return json_build_object('result', 'no_spins', 'prizes_left', _prizes_left(),
+                             'player', _player_state(p.id));
   end if;
 
-  select coalesce(sum(quantity - given), 0) into v_remaining from gifts;
+  v_remaining := _prizes_left();
   if v_remaining <= 0 then
-    return json_build_object('result', 'sold_out', 'player', _player_state(p.id));
+    return json_build_object('result', 'sold_out', 'prizes_left', 0,
+                             'player', _player_state(p.id));
   end if;
 
   select count(*) into v_needing
   from churches c
   where not exists (
-    select 1 from players w where w.church_id = c.id and w.gift_id is not null
+    select 1 from claim_codes cc join players w on w.id = cc.player_id
+    where w.church_id = c.id
   );
 
   v_church_has := exists (
-    select 1 from players w where w.church_id = p.church_id and w.gift_id is not null
+    select 1 from claim_codes cc join players w on w.id = cc.player_id
+    where w.church_id = p.church_id
   );
   v_last := p.spins_used + 1 >= s.max_spins;
 
   if s.guarantee_each_church and not v_church_has then
     v_win := v_last or random() < s.win_chance;
   elsif s.guarantee_each_church and v_remaining <= v_needing then
-    v_win := false;                       -- prize is reserved for another church
+    v_win := false;                       -- box is reserved for another church
   else
     v_win := random() < s.win_chance;
   end if;
 
-  if v_win then
-    -- Weighted random pick by how many of each gift are left.
-    select * into g from gifts
-    where quantity > given
-    order by -ln(1 - random()) / (quantity - given)
-    limit 1;
+  update players set spins_used = spins_used + 1 where id = p.id;
 
-    update gifts set given = given + 1 where id = g.id;
-    update players
-       set spins_used = spins_used + 1, gift_id = g.id, won_at = now()
-     where id = p.id;
-    insert into spins (player_id, result, gift_id) values (p.id, 'gift', g.id);
+  if v_win then
+    select seq, code into v_seq, v_code
+    from claim_codes where player_id is null
+    order by seq limit 1;
+
+    update claim_codes set player_id = p.id, won_at = now() where seq = v_seq;
+    insert into spins (player_id, result) values (p.id, 'gift');
 
     return json_build_object(
-      'result', 'gift', 'gift_id', g.id, 'gift_name', g.name,
+      'result', 'win', 'claim_code', v_code, 'prizes_left', _prizes_left(),
       'player', _player_state(p.id)
     );
   end if;
 
-  update players set spins_used = spins_used + 1 where id = p.id;
   insert into spins (player_id, result) values (p.id, 'spin_again');
 
-  return json_build_object('result', 'spin_again', 'player', _player_state(p.id));
+  return json_build_object('result', 'spin_again', 'prizes_left', _prizes_left(),
+                           'player', _player_state(p.id));
 end;
 $$;
 
 -- ---------------------------------------------------------------------
---  Admin functions (PIN protected; used by admin.html)
+--  Admin functions (PIN protected; used by the /admin page)
 -- ---------------------------------------------------------------------
 create or replace function public.admin_dashboard(p_pin text)
 returns json
@@ -337,33 +337,28 @@ begin
     'churches', (
       select coalesce(json_agg(x order by x.sort), '[]'::json) from (
         select c.id, c.name, c.sort,
-               count(p.id)      as players,
-               count(p.gift_id) as winners
+               count(p.id)       as players,
+               count(cc.seq)     as winners
         from churches c
-        left join players p on p.church_id = c.id
+        left join players p      on p.church_id = c.id
+        left join claim_codes cc on cc.player_id = p.id
         group by c.id
       ) x
     ),
-    'gifts', (
+    'codes', (
       select coalesce(json_agg(json_build_object(
-               'id', id, 'name', name, 'quantity', quantity, 'given', given)
-             order by sort, id), '[]'::json)
-      from gifts
-    ),
-    'winners', (
-      select coalesce(json_agg(json_build_object(
-               'id', p.id, 'name', p.name, 'church', c.name, 'gift', g.name,
-               'won_at', p.won_at, 'collected', p.collected,
-               'claim_code', upper(left(replace(p.id::text, '-', ''), 6)))
-             order by p.won_at desc), '[]'::json)
-      from players p
-      join churches c on c.id = p.church_id
-      join gifts g    on g.id = p.gift_id
+               'seq', cc.seq, 'code', cc.code, 'player_id', p.id, 'name', p.name,
+               'church', c.name, 'won_at', cc.won_at, 'collected', coalesce(p.collected, false))
+             order by cc.seq), '[]'::json)
+      from claim_codes cc
+      left join players p  on p.id = cc.player_id
+      left join churches c on c.id = p.church_id
     ),
     'totals', json_build_object(
       'players',     (select count(*) from players),
       'spins',       (select count(*) from spins),
-      'prizes_left', (select coalesce(sum(quantity - given), 0) from gifts)
+      'winners',     (select count(*) from claim_codes where player_id is not null),
+      'prizes_left', _prizes_left()
     )
   );
 end;
@@ -401,7 +396,7 @@ begin
 end;
 $$;
 
--- Wipes all players and spins and puts every gift back in stock.
+-- Wipes all players and spins and frees every claim code.
 create or replace function public.admin_reset(p_pin text, p_confirm text)
 returns void
 language plpgsql security definer set search_path = public
@@ -412,9 +407,9 @@ begin
     raise exception 'Type RESET to confirm.';
   end if;
   perform pg_advisory_xact_lock(4207191);
+  update claim_codes set player_id = null, won_at = null where player_id is not null;
   delete from spins   where id is not null;
   delete from players where id is not null;
-  update gifts set given = 0 where given <> 0;
 end;
 $$;
 
@@ -422,6 +417,7 @@ $$;
 --  Permissions: only the functions the pages need are callable.
 -- ---------------------------------------------------------------------
 revoke all on function public._player_state(uuid)  from public, anon, authenticated;
+revoke all on function public._prizes_left()       from public, anon, authenticated;
 revoke all on function public._check_admin(text)   from public, anon, authenticated;
 
 revoke all on function public.get_public_config()                        from public;

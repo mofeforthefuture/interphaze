@@ -27,8 +27,8 @@
 .tbl th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--card-border); }
 .tbl td { padding: 9px 8px; border-bottom: 1px solid rgba(255,255,255,.06); vertical-align: middle; }
 .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
-.tbl tr.gone td { color: var(--muted); text-decoration: line-through; }
-.tbl input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--green); }
+.tbl tr.open td { color: var(--muted); }
+.tbl input[type=checkbox] { width: 20px; height: 20px; padding: 0; appearance: auto; -webkit-appearance: auto; accent-color: var(--green); cursor: pointer; }
 .tag { font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
 .tag.ok { background: rgba(6, 214, 160, .18); color: var(--green); }
 .tag.wait { background: rgba(255, 209, 102, .16); color: var(--gold); }
@@ -40,7 +40,8 @@
 
 .qr-poster { margin-top: 14px; background: #fff; color: #140b33; border-radius: 16px; padding: 18px; text-align: center; }
 .qr-eyebrow { margin: 0; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; font-size: 12px; color: #c2185b; }
-.qr-title { margin: 2px 0 12px; font-family: var(--display); font-size: 28px; }
+.qr-title { margin: 2px 0 0; font-family: var(--display); font-size: 32px; }
+.qr-sub { margin: 0 0 12px; font-weight: 600; color: #555; }
 .qr-box { width: min(100%, 260px); margin: 0 auto; }
 .qr-box svg { width: 100% !important; height: auto !important; display: block; }
 .qr-url { margin: 10px 0 0; font-size: 12px; word-break: break-all; color: #555; }
