@@ -38,11 +38,12 @@ function supabaseApi() {
 // ---------------------------------------------------------------------
 //  Demo backend (localStorage). Mirrors supabase/schema.sql.
 // ---------------------------------------------------------------------
-const CHURCHES = ['Envoys HQ', 'Envoys Ikorodu', 'Envoys Sango', 'Envoys Abule Egba', 'Envoys Everywhere', 'Envoys Ketu'];
+const CHURCHES = ['HQ', 'Ikeja', 'VI', 'Yaba', 'Igando', 'Ajah', 'Sango', 'Abule-Egba', 'Oja-Oba', 'Iju-Ishaga',
+  'Ikorodu', 'Lotto', 'Capetown'].map((b) => `Envoys ${b}`);
 const CODES = 'I001 N001 T001 E001 R001 P001 H001 A001 Z001 E002 C001 O001 M001 M002 U001 N002 I002 T002 Y001'.split(' ');
 
 function demoApi() {
-  const KEY = 'phazewheel.demo-db.v2';
+  const KEY = 'phazewheel.demo-db.v3';
   const seed = () => ({
     settings: { is_open: true, max_spins: 3, win_chance: 0.3, guarantee_each_church: true, event_code: 'ENVOYS2026', admin_pin: 'change-me' },
     churches: CHURCHES.map((name, i) => ({ id: i + 1, name, sort: i + 1 })),

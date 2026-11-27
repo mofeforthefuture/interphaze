@@ -69,15 +69,22 @@ create table if not exists public.claim_codes (
 -- ---------------------------------------------------------------------
 insert into public.settings (id) values (1) on conflict do nothing;
 
--- Replace with the parish list from PSO when it arrives (Table Editor →
--- churches). The dropdown and the "every church wins" rule follow it.
+-- The Envoys branches. Edit in Table Editor → churches; the dropdown and
+-- the "every church wins" rule follow it.
 insert into public.churches (name, sort) values
   ('Envoys HQ',          1),
-  ('Envoys Ikorodu',     2),
-  ('Envoys Sango',       3),
-  ('Envoys Abule Egba',  4),
-  ('Envoys Everywhere',  5),
-  ('Envoys Ketu',        6)
+  ('Envoys Ikeja',       2),
+  ('Envoys VI',          3),
+  ('Envoys Yaba',        4),
+  ('Envoys Igando',      5),
+  ('Envoys Ajah',        6),
+  ('Envoys Sango',       7),
+  ('Envoys Abule-Egba',  8),
+  ('Envoys Oja-Oba',     9),
+  ('Envoys Iju-Ishaga', 10),
+  ('Envoys Ikorodu',    11),
+  ('Envoys Lotto',      12),
+  ('Envoys Capetown',   13)
 on conflict (name) do nothing;
 
 insert into public.claim_codes (seq, code) values

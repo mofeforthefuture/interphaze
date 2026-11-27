@@ -77,6 +77,6 @@ Winners see their **claim code** on their phone. Find it in the Claim codes tabl
 
 ## Changing things
 
-- **Churches / parishes:** the `churches` table in Table Editor. Add, rename or remove rows; the dropdown and the guarantee follow automatically.
+- **Churches / branches:** the 13 Envoys branches live in the `churches` table in Table Editor. Add, rename or remove rows; the dropdown and the guarantee follow automatically.
 - **Claim codes:** the `claim_codes` table. `seq` sets the order they're given out.
 - **Wheel labels:** `SLICES` in `src/lib/wheel.js`. Keep it to 5 different labels.
